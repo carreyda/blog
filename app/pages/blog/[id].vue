@@ -33,6 +33,53 @@ onMounted(() => {
   tocOpen.value = window.matchMedia('(min-width: 901px)').matches
 })
 
+const activeHeadingId = ref('')
+let headingElements: HTMLElement[] = []
+let spyTicking = false
+
+function headerOffset(): number {
+  const header = document.querySelector<HTMLElement>('.site-header')
+  return (header?.offsetHeight || 60) + 25
+}
+
+function updateActiveHeading(): void {
+  if (!headingElements.length) return
+  if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4) {
+    activeHeadingId.value = headingElements[headingElements.length - 1]!.id
+    return
+  }
+  const offset = headerOffset()
+  let current = ''
+  for (const element of headingElements) {
+    if (element.getBoundingClientRect().top - offset <= 0) current = element.id
+    else break
+  }
+  activeHeadingId.value = current || headingElements[0]!.id
+}
+
+function onSpyScroll(): void {
+  if (spyTicking) return
+  spyTicking = true
+  requestAnimationFrame(() => {
+    updateActiveHeading()
+    spyTicking = false
+  })
+}
+
+onMounted(() => {
+  headingElements = post.value.toc
+    .map(item => document.getElementById(item.id))
+    .filter((element): element is HTMLElement => element instanceof HTMLElement)
+  updateActiveHeading()
+  window.addEventListener('scroll', onSpyScroll, { passive: true })
+  window.addEventListener('resize', onSpyScroll)
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('scroll', onSpyScroll)
+  window.removeEventListener('resize', onSpyScroll)
+})
+
 useSeoMeta({
   title: () => post.value.seoTitle || post.value.title,
   description: () => post.value.seoDescription || post.value.summary,
@@ -102,6 +149,9 @@ useSeoMeta({
               :key="item.id"
               :href="`#${item.id}`"
               :style="{ paddingLeft: `${(item.level - 2) * 14}px` }"
+              :class="{ 'is-active': item.id === activeHeadingId }"
+              :aria-current="item.id === activeHeadingId ? 'location' : undefined"
+              @click="activeHeadingId = item.id"
             >{{ item.text }}</a>
           </nav>
         </details>
@@ -329,7 +379,8 @@ html:has(.article-page.is-fullscreen) .site-header {
      under the header instead of running off the bottom of the screen. */
   max-height: calc(100vh - var(--side-top) - 250px);
   gap: 8px;
-  padding: 2px 0;
+  margin: 0 -6px;
+  padding: 2px 6px;
   overflow-y: auto;
   overscroll-behavior: contain;
   font-size: 12px;
@@ -338,10 +389,18 @@ html:has(.article-page.is-fullscreen) .site-header {
 .toc a {
   color: var(--color-text-secondary);
   line-height: 1.55;
+  border-radius: 6px;
+  transition: color .15s ease, background-color .15s ease;
 }
 
 .toc a:hover {
   color: var(--color-primary);
+}
+
+.toc a.is-active {
+  color: var(--color-primary);
+  font-weight: 600;
+  background: color-mix(in srgb, var(--color-primary) 9%, transparent);
 }
 
 .related-list {
