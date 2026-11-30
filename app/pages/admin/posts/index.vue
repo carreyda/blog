@@ -147,6 +147,18 @@ async function remove(post: Post) {
               <td class="cell-time">{{ formatDate(post.createdAt) }}</td>
               <td>
                 <div class="row-actions">
+                  <UButton
+                    v-if="post.status === 'PUBLISHED'"
+                    :to="`/blog/${post.id}`"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    icon="i-lucide-external-link"
+                    color="neutral"
+                    variant="ghost"
+                    square
+                    size="xs"
+                    :aria-label="`查看 ${post.title}`"
+                  />
                   <UButton :to="`/admin/posts/${post.id}/edit`" icon="i-lucide-pencil" color="neutral" variant="ghost" square size="xs" :aria-label="`编辑 ${post.title}`" />
                   <UButton icon="i-lucide-trash-2" color="error" variant="ghost" square size="xs" :aria-label="`删除 ${post.title}`" :loading="deletingId === post.id" :disabled="deletingId !== null" @click="remove(post)" />
                 </div>
@@ -202,7 +214,7 @@ th:nth-child(4) { width: 96px; }
 th:nth-child(5) { width: 96px; }
 th:nth-child(6) { width: 112px; }
 th:nth-child(7) { width: 112px; }
-th:nth-child(8) { width: 84px; }
+th:last-child { width: 112px; }
 thead th {
   position: sticky;
   top: 0;
@@ -211,7 +223,6 @@ thead th {
   box-shadow: inset 0 -1px 0 var(--admin-border);
 }
 th { padding: 0 16px; border-bottom: 1px solid var(--admin-border); color: var(--admin-muted); font-size: 12px; font-weight: 600; text-align: left; white-space: nowrap; }
-th:last-child { width: 76px; }
 td { padding: 12px 16px; border-bottom: 1px solid var(--admin-border); color: var(--admin-body); font-size: 12px; vertical-align: middle; white-space: nowrap; }
 .col-num { text-align: right; }
 .col-index,
