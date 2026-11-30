@@ -15,9 +15,8 @@ const related = computed(() => (relatedResponse.value?.data.items || [])
   .filter(item => item.id !== post.value.id)
   .slice(0, 4))
 
-const hasSide = computed(() => post.value.toc.length > 0 || related.value.length > 0)
-
 const isFullscreen = ref(false)
+const coverPreviewOpen = ref(false)
 const tocOpen = ref(true)
 
 function syncFullscreen(): void {
@@ -45,9 +44,9 @@ useSeoMeta({
 </script>
 
 <template>
-  <div class="article-page" :class="{ 'is-solo': !hasSide }">
+  <div class="article-page" :class="{ 'is-fullscreen': isFullscreen }">
     <aside class="article-rail" aria-label="阅读工具">
-      <NuxtLink to="/blog" class="rail-button" aria-label="返回文章列表" title="返回文章列表">
+      <NuxtLink to="/blog" class="rail-button rail-back" aria-label="返回文章列表" title="返回文章列表">
         <UIcon name="i-lucide-arrow-left" />
       </NuxtLink>
       <button
@@ -62,13 +61,21 @@ useSeoMeta({
     </aside>
 
     <article class="article-card">
+      <CoverImage
+        v-if="post.coverImageUrl"
+        class="article-cover"
+        :src="post.coverImageUrl"
+        :alt="post.title"
+        eager
+        @preview="coverPreviewOpen = true"
+      />
+
       <header class="article-header">
-        <NuxtLink to="/blog" class="back">← 返回文章</NuxtLink>
         <h1>{{ post.title }}</h1>
         <div class="meta">
-          <time :datetime="post.publishedAt">{{ new Date(post.publishedAt).toLocaleDateString('zh-CN') }}</time>
+          <time :datetime="post.publishedAt" class="meta-item"><UIcon name="i-lucide-calendar" />{{ new Date(post.publishedAt).toLocaleDateString('zh-CN') }}</time>
           <span>·</span>
-          <span>{{ post.readingMinutes }} 分钟阅读</span>
+          <span class="meta-item"><UIcon name="i-lucide-clock" />{{ post.readingMinutes }} 分钟阅读</span>
           <template v-if="post.tags.length">
             <span>·</span>
             <NuxtLink v-for="tag in post.tags" :key="tag.id" :to="`/tags/${tag.slug}`">#{{ tag.name }}</NuxtLink>
@@ -113,6 +120,12 @@ useSeoMeta({
         </div>
       </section>
     </aside>
+
+    <ImagePreviewDialog
+      v-model:open="coverPreviewOpen"
+      :src="post.coverImageUrl || ''"
+      :alt="`封面预览：${post.title}`"
+    />
   </div>
 </template>
 
@@ -133,11 +146,23 @@ body:has(.article-page) {
 
 .article-page {
   display: grid;
-  grid-template-columns: 44px minmax(0, 1fr) 292px;
+  /* Equal flexible gutters keep the article centered; the TOC gets the right
+     gutter and the reading tools the left one. The card stops growing at 872px. */
+  grid-template-columns: minmax(220px, 1fr) minmax(0, 872px) minmax(220px, 1fr);
   grid-template-areas: "rail card side";
   gap: 20px 24px;
   align-items: start;
   padding: 12px 0 24px;
+}
+
+/* Focus mode: keep only the article and the fullscreen toggle. */
+.article-page.is-fullscreen .article-side,
+.article-page.is-fullscreen .rail-back {
+  display: none;
+}
+
+html:has(.article-page.is-fullscreen) .site-header {
+  display: none;
 }
 
 .article-rail {
@@ -148,12 +173,6 @@ body:has(.article-page) {
   gap: 10px;
   align-content: start;
   justify-items: center;
-}
-
-.article-page.is-solo {
-  grid-template-columns: 44px minmax(0, 880px);
-  grid-template-areas: "rail card";
-  justify-content: center;
 }
 
 .rail-button {
@@ -188,6 +207,14 @@ body:has(.article-page) {
   background: var(--article-card);
 }
 
+.article-cover {
+  margin: -34px -44px 0;
+  overflow: hidden;
+  border-radius: 12px 12px 0 0;
+  background: var(--color-background-secondary);
+  aspect-ratio: 16 / 9;
+}
+
 .article-header {
   display: grid;
   gap: 14px;
@@ -201,16 +228,6 @@ body:has(.article-page) {
   line-height: 1.32;
 }
 
-.back {
-  width: fit-content;
-  color: var(--color-text-secondary);
-  font-size: 12px;
-}
-
-.back:hover {
-  color: var(--color-primary);
-}
-
 .meta {
   display: flex;
   flex-wrap: wrap;
@@ -218,6 +235,18 @@ body:has(.article-page) {
   gap: 8px;
   color: var(--color-text-secondary);
   font-size: 12px;
+}
+
+.meta-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.meta-item :deep(svg) {
+  width: 13px;
+  height: 13px;
+  color: var(--color-text-muted);
 }
 
 .meta a {
@@ -448,6 +477,13 @@ body:has(.article-page) {
   margin: .35em 0;
 }
 
+@media (min-width: 1181px) {
+  /* Keep the reading tools next to the centered article instead of the far page edge. */
+  .article-rail {
+    justify-items: end;
+  }
+}
+
 @media (max-width: 1180px) {
   .article-page {
     grid-template-columns: 44px minmax(0, 1fr);
@@ -486,6 +522,11 @@ body:has(.article-page) {
     gap: 16px;
     padding: 22px 18px 28px;
     border-radius: 10px;
+  }
+
+  .article-cover {
+    margin: -22px -18px 0;
+    border-radius: 10px 10px 0 0;
   }
 
   .article-header h1 {

@@ -37,6 +37,15 @@ function tagLink(slug?: string) {
     },
   }
 }
+
+const previewPost = ref<Post | null>(null)
+const previewOpen = computed({
+  get: () => Boolean(previewPost.value),
+  set: (value: boolean) => { if (!value) previewPost.value = null },
+})
+function openPreview(post: Post) {
+  previewPost.value = post
+}
 </script>
 
 <template>
@@ -86,9 +95,15 @@ function tagLink(slug?: string) {
       <div v-else-if="!posts.length" class="empty">暂无匹配的文章</div>
       <div v-else class="post-list">
         <article v-for="post in posts" :key="post.id" class="post-card">
-          <NuxtLink :to="`/blog/${post.id}`" :class="['post-link', { 'has-cover': post.coverImageUrl }]">
-            <img v-if="post.coverImageUrl" :src="post.coverImageUrl" :alt="post.title" loading="lazy">
-            <div>
+          <div :class="['post-link', { 'has-cover': post.coverImageUrl }]">
+            <CoverImage
+              v-if="post.coverImageUrl"
+              class="post-cover"
+              :src="post.coverImageUrl"
+              :alt="post.title"
+              @preview="openPreview(post)"
+            />
+            <NuxtLink :to="`/blog/${post.id}`" class="post-body">
               <h2>{{ post.title }}</h2>
               <div class="post-meta">
                 <time :datetime="post.publishedAt">{{ new Date(post.publishedAt).toLocaleDateString('zh-CN') }}</time>
@@ -96,8 +111,8 @@ function tagLink(slug?: string) {
                 <span>{{ post.readingMinutes }} 分钟阅读</span>
               </div>
               <p>{{ post.summary }}</p>
-            </div>
-          </NuxtLink>
+            </NuxtLink>
+          </div>
           <div v-if="post.tags.length" class="tags">
             <NuxtLink v-for="tag in post.tags" :key="tag.id" :to="`/tags/${tag.slug}`">#{{ tag.name }}</NuxtLink>
           </div>
@@ -110,6 +125,12 @@ function tagLink(slug?: string) {
         <button :disabled="page >= Math.ceil(total / 10)" @click="changePage(page + 1)">下一页</button>
       </nav>
     </div>
+
+    <ImagePreviewDialog
+      v-model:open="previewOpen"
+      :src="previewPost?.coverImageUrl || ''"
+      :alt="previewPost ? `封面预览：${previewPost.title}` : ''"
+    />
   </section>
 </template>
 
@@ -331,11 +352,17 @@ function tagLink(slug?: string) {
   grid-template-columns: 150px 1fr;
 }
 
-.post-link img {
+.post-cover {
   width: 150px;
   height: 100px;
   border-radius: var(--radius-sm);
-  object-fit: cover;
+}
+
+.post-body {
+  display: block;
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
 }
 
 .post-meta {
@@ -463,7 +490,7 @@ function tagLink(slug?: string) {
     grid-template-columns: 1fr;
   }
 
-  .post-link img {
+  .post-cover {
     width: 100%;
     height: 160px;
   }
