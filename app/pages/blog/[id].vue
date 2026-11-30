@@ -61,15 +61,6 @@ useSeoMeta({
     </aside>
 
     <article class="article-card">
-      <CoverImage
-        v-if="post.coverImageUrl"
-        class="article-cover"
-        :src="post.coverImageUrl"
-        :alt="post.title"
-        eager
-        @preview="coverPreviewOpen = true"
-      />
-
       <header class="article-header">
         <h1>{{ post.title }}</h1>
         <div class="meta">
@@ -88,6 +79,14 @@ useSeoMeta({
     </article>
 
     <aside class="article-side">
+      <CoverImage
+        v-if="post.coverImageUrl"
+        class="side-cover"
+        :src="post.coverImageUrl"
+        :alt="post.title"
+        @preview="coverPreviewOpen = true"
+      />
+
       <section v-if="post.toc.length" class="side-card">
         <details :open="tocOpen" class="side-details">
           <summary class="side-head">
@@ -207,12 +206,13 @@ html:has(.article-page.is-fullscreen) .site-header {
   background: var(--article-card);
 }
 
-.article-cover {
-  margin: -34px -44px 0;
-  overflow: hidden;
-  border-radius: 12px 12px 0 0;
-  background: var(--color-background-secondary);
+.side-cover {
+  width: 100%;
   aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-background-secondary);
 }
 
 .article-header {
@@ -499,6 +499,11 @@ html:has(.article-page.is-fullscreen) .site-header {
     grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
   }
 
+  .side-cover {
+    grid-column: 1 / -1;
+    width: min(100%, 360px);
+  }
+
   .toc {
     max-height: calc(100vh - var(--site-header-height) - 200px);
     overflow-y: auto;
@@ -524,9 +529,9 @@ html:has(.article-page.is-fullscreen) .site-header {
     border-radius: 10px;
   }
 
-  .article-cover {
-    margin: -22px -18px 0;
-    border-radius: 10px 10px 0 0;
+  .side-cover {
+    width: 100%;
+    border-radius: 10px;
   }
 
   .article-header h1 {
