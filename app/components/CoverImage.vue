@@ -59,7 +59,6 @@ watch(() => props.src, async () => {
 .cover-image {
   position: relative;
   display: block;
-  margin: 0;
   padding: 0;
   overflow: hidden;
   border: 0;
