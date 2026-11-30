@@ -16,11 +16,29 @@ const emit = defineEmits<{
   dragend: []
 }>()
 
+const iconImage = ref<HTMLImageElement | null>(null)
+const iconLoaded = ref(false)
 const iconBroken = ref(false)
 
-watch(() => props.bookmark.iconUrl, () => {
+function syncIconState(): void {
+  const image = iconImage.value
+  if (!image || !image.complete) return
+
+  if (image.naturalWidth > 0) {
+    iconLoaded.value = true
+  } else {
+    iconBroken.value = true
+  }
+}
+
+watch(() => props.bookmark.iconUrl, async () => {
+  iconLoaded.value = false
   iconBroken.value = false
+  await nextTick()
+  syncIconState()
 })
+
+onMounted(syncIconState)
 
 const hostname = computed(() => {
   try {
@@ -49,15 +67,19 @@ const hostname = computed(() => {
     @dragend="emit('dragend')"
   >
     <span class="card-head">
-      <span class="card-icon">
+      <span class="card-icon" :class="{ 'is-loaded': iconLoaded, 'is-failed': iconBroken }">
         <img
           v-if="bookmark.iconUrl && !iconBroken"
+          ref="iconImage"
           :src="bookmark.iconUrl"
           alt=""
           loading="lazy"
+          decoding="async"
+          @load="iconLoaded = true"
           @error="iconBroken = true"
         >
-        <UIcon v-else name="i-lucide-globe-2" />
+        <span v-if="bookmark.iconUrl && !iconBroken && !iconLoaded" class="card-icon-skeleton" aria-hidden="true" />
+        <UIcon v-else-if="!bookmark.iconUrl || iconBroken" name="i-lucide-globe-2" />
       </span>
       <strong class="card-name">{{ bookmark.name }}</strong>
       <span
@@ -137,6 +159,7 @@ const hostname = computed(() => {
 
 .card-icon {
   display: grid;
+  position: relative;
   width: 30px;
   height: 30px;
   flex: 0 0 auto;
@@ -152,6 +175,32 @@ const hostname = computed(() => {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  opacity: 0;
+  transition: opacity .25s ease;
+}
+
+.card-icon.is-loaded img {
+  opacity: 1;
+}
+
+.card-icon-skeleton {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, var(--color-background) 20%, var(--color-border) 40%, var(--color-background) 60%);
+  background-size: 200% 100%;
+  animation: bookmark-icon-shimmer 1.2s linear infinite;
+}
+
+@keyframes bookmark-icon-shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card-icon-skeleton {
+    animation: none;
+  }
 }
 
 .card-icon svg {
