@@ -20,6 +20,7 @@ const coverPreviewOpen = ref(false)
 const tocOpen = ref(true)
 const sideTitleVisible = ref(false)
 const articleHeader = useTemplateRef<HTMLElement>('articleHeader')
+const canEditPost = ref(false)
 
 function syncFullscreen(): void {
   isFullscreen.value = Boolean(document.fullscreenElement)
@@ -33,6 +34,15 @@ onBeforeUnmount(() => document.removeEventListener('fullscreenchange', syncFulls
 
 onMounted(() => {
   tocOpen.value = window.matchMedia('(min-width: 901px)').matches
+})
+
+onMounted(async () => {
+  try {
+    const session = await $fetch<{ data: { user: { role: string } } }>('/api/auth/session')
+    canEditPost.value = session.data.user.role === 'ADMIN'
+  } catch {
+    canEditPost.value = false
+  }
 })
 
 const activeHeadingId = ref('')
@@ -118,6 +128,15 @@ useSeoMeta({
       >
         <UIcon :name="isFullscreen ? 'i-lucide-minimize-2' : 'i-lucide-maximize-2'" />
       </button>
+      <NuxtLink
+        v-if="canEditPost"
+        :to="`/admin/posts/${post.id}/edit`"
+        class="rail-button rail-edit"
+        aria-label="编辑文章"
+        title="编辑文章"
+      >
+        <UIcon name="i-lucide-pencil" />
+      </NuxtLink>
     </aside>
 
     <article class="article-card">
@@ -234,7 +253,8 @@ body:has(.article-page) {
 
 /* Focus mode: keep only the article and the fullscreen toggle. */
 .article-page.is-fullscreen .article-side,
-.article-page.is-fullscreen .rail-back {
+.article-page.is-fullscreen .rail-back,
+.article-page.is-fullscreen .rail-edit {
   display: none;
 }
 
