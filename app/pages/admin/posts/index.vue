@@ -147,20 +147,25 @@ async function remove(post: Post) {
               <td class="cell-time">{{ formatDate(post.createdAt) }}</td>
               <td>
                 <div class="row-actions">
-                  <UButton
-                    v-if="post.status === 'PUBLISHED'"
-                    :to="`/blog/${post.id}`"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    icon="i-lucide-external-link"
-                    color="neutral"
-                    variant="ghost"
-                    square
-                    size="xs"
-                    :aria-label="`查看 ${post.title}`"
-                  />
-                  <UButton :to="`/admin/posts/${post.id}/edit`" icon="i-lucide-pencil" color="neutral" variant="ghost" square size="xs" :aria-label="`编辑 ${post.title}`" />
-                  <UButton icon="i-lucide-trash-2" color="error" variant="ghost" square size="xs" :aria-label="`删除 ${post.title}`" :loading="deletingId === post.id" :disabled="deletingId !== null" @click="remove(post)" />
+                  <UTooltip v-if="post.status === 'PUBLISHED'" text="查看文章" :delay-duration="250">
+                    <UButton
+                      :to="`/blog/${post.id}`"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      icon="i-lucide-external-link"
+                      color="neutral"
+                      variant="ghost"
+                      square
+                      size="xs"
+                      :aria-label="`查看 ${post.title}`"
+                    />
+                  </UTooltip>
+                  <UTooltip text="编辑" :delay-duration="250">
+                    <UButton :to="`/admin/posts/${post.id}/edit`" icon="i-lucide-pencil" color="neutral" variant="ghost" square size="xs" :aria-label="`编辑 ${post.title}`" />
+                  </UTooltip>
+                  <UTooltip text="删除" :delay-duration="250">
+                    <UButton icon="i-lucide-trash-2" color="error" variant="ghost" square size="xs" :aria-label="`删除 ${post.title}`" :loading="deletingId === post.id" :disabled="deletingId !== null" @click="remove(post)" />
+                  </UTooltip>
                 </div>
               </td>
             </tr>
