@@ -29,6 +29,24 @@ const view = useCookie<'grid' | 'list'>('admin-media-view', {
   maxAge: 60 * 60 * 24 * 365,
 })
 const page = ref(1)
+const PAGE_SIZE_OPTIONS = [
+  { label: '12 条/页', value: 12 },
+  { label: '24 条/页', value: 24 },
+  { label: '48 条/页', value: 48 },
+  { label: '96 条/页', value: 96 },
+]
+const allowedPageSizes = PAGE_SIZE_OPTIONS.map(option => option.value)
+const pageSizeCookie = useCookie<string>('admin-media-page-size', {
+  default: () => String(ADMIN_MEDIA_PAGE_SIZE),
+  sameSite: 'lax',
+  maxAge: 60 * 60 * 24 * 365,
+})
+function resolvePageSize(raw: string | null | undefined): number {
+  const parsed = Number.parseInt(raw || '', 10)
+  return allowedPageSizes.includes(parsed) ? parsed : ADMIN_MEDIA_PAGE_SIZE
+}
+const pageSize = ref(resolvePageSize(pageSizeCookie.value))
+const pageInput = ref('')
 const selectedIds = ref<number[]>([])
 const isDragging = ref(false)
 let dragDepth = 0
@@ -76,20 +94,34 @@ const filteredItems = computed(() => {
 })
 
 const filteredCount = computed(() => filteredItems.value.length)
-const totalPages = computed(() => Math.max(1, Math.ceil(filteredCount.value / ADMIN_MEDIA_PAGE_SIZE)))
+const totalPages = computed(() => Math.max(1, Math.ceil(filteredCount.value / pageSize.value)))
 const pagedItems = computed(() => filteredItems.value.slice(
-  (page.value - 1) * ADMIN_MEDIA_PAGE_SIZE,
-  page.value * ADMIN_MEDIA_PAGE_SIZE,
+  (page.value - 1) * pageSize.value,
+  page.value * pageSize.value,
 ))
 const selectedCount = computed(() => selectedIds.value.length)
 
 watch([search, formatFilter, sortBy], () => {
   page.value = 1
+  pageInput.value = ''
+})
+
+watch(pageSize, (value) => {
+  pageSizeCookie.value = String(value)
+  page.value = 1
+  pageInput.value = ''
 })
 
 watch(totalPages, (value) => {
   if (page.value > value) page.value = value
 })
+
+function jumpToPage(): void {
+  const target = Number.parseInt(pageInput.value, 10)
+  pageInput.value = ''
+  if (!Number.isFinite(target)) return
+  page.value = Math.min(totalPages.value, Math.max(1, target))
+}
 
 function isSelected(id: number): boolean {
   return selectedIds.value.includes(id)
@@ -564,8 +596,33 @@ async function onDrop(event: DragEvent): Promise<void> {
         </UEmpty>
       </div>
 
-      <div v-if="totalPages > 1" class="pagination">
-        <UPagination v-model:page="page" :total="filteredCount" :items-per-page="ADMIN_MEDIA_PAGE_SIZE" />
+      <div v-if="filteredCount" class="pagination-bar">
+        <div class="pagination-size">
+          <span class="pagination-label">每页</span>
+          <USelect
+            v-model="pageSize"
+            :items="PAGE_SIZE_OPTIONS"
+            value-key="value"
+            size="sm"
+            class="page-size-select"
+            aria-label="每页显示条数"
+          />
+        </div>
+        <div v-if="totalPages > 1" class="pagination-nav">
+          <span class="pagination-label">跳至</span>
+          <UInput
+            v-model="pageInput"
+            size="sm"
+            class="page-jump-input"
+            inputmode="numeric"
+            placeholder="页码"
+            aria-label="跳转页码"
+            @keydown.enter.prevent="jumpToPage"
+          />
+          <span class="pagination-label">页</span>
+          <UButton size="sm" color="neutral" variant="outline" @click="jumpToPage">跳转</UButton>
+          <UPagination v-model:page="page" :total="filteredCount" :items-per-page="pageSize" />
+        </div>
       </div>
     </section>
 
@@ -1211,10 +1268,43 @@ async function onDrop(event: DragEvent): Promise<void> {
   gap: 1px;
 }
 
-.pagination {
+.pagination-bar {
   display: flex;
-  justify-content: flex-end;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
   padding-top: 2px;
+}
+
+.pagination-size,
+.pagination-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.pagination-nav {
+  margin-left: auto;
+}
+
+.pagination-label {
+  color: var(--admin-faint);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.page-size-select {
+  width: 102px;
+}
+
+.page-jump-input {
+  width: 62px;
+}
+
+.page-jump-input :deep(input) {
+  text-align: center;
 }
 
 .empty-wrap {
@@ -1405,6 +1495,10 @@ async function onDrop(event: DragEvent): Promise<void> {
 
   .col-actions {
     width: auto;
+  }
+
+  .pagination-nav {
+    margin-left: 0;
   }
 }
 </style>
