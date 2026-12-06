@@ -366,7 +366,7 @@ pm2 logs personal-blog --lines 30 --nostream
 #### 7.1 已完成的静态基础
 
 - 后台入口：`/admin/media`，侧栏「站点 → 图片上传」。
-- 交互：搜索/筛选/排序/分页/多选删除/拖拽上传/上传弹窗/裁剪弹窗/预览/复制链接/下载。
+- 交互：搜索/筛选/排序/分页（跳页 + 每页 12/24/48/96 条切换）/多选删除/拖拽上传/上传弹窗/裁剪弹窗/预览/复制链接/下载。
 - 当前数据为种子 mock，上传与裁剪结果仅存在浏览器内存。
 - ✅ 本阶段已切换为真实接口：种子 mock 已移除，列表来自 `MediaAsset` 表，上传/裁剪/删除均落库并同步 COS。
 
@@ -386,7 +386,7 @@ pm2 logs personal-blog --lines 30 --nostream
 | `server/api/admin/media/[id]/file.get.ts` | 同源代理原图（裁剪画布用，避免跨域污染 canvas） | ✅ 已完成 |
 | `app/composables/useAdminMedia.ts` | 从 mock 切换为真实接口，保留类型与工具函数 | ✅ 已完成 |
 | `app/components/AdminImageUploader.client.vue` | 真实提交（上传弹窗内可逐文件修改显示名称） | ✅ 已完成 |
-| `app/components/AdminMediaLibrary.vue` | 加载/失败/空状态、真实分页与删除、上传前改名 + 上传后重命名 | ✅ 已完成 |
+| `app/components/AdminMediaLibrary.vue` | 加载/失败/空状态、真实分页（跳页 + 每页条数切换并记住选择）、删除、上传前改名 + 上传后重命名 | ✅ 已完成 |
 | `app/components/MarkdownEditor.client.vue` | Vditor `upload` 适配（工具栏上传、粘贴/拖拽、CSRF、错误提示） | ✅ 已完成 |
 | `app/components/AdminPostForm.vue` | 「上传图片」按钮 + 封面上传，插入 Markdown / 回填封面 URL | ✅ 已完成 |
 | `deploy/nginx-blog.conf.example` | `client_max_body_size 30m;`、`proxy_read_timeout 120s;` | ✅ 已完成 |
@@ -426,7 +426,7 @@ POST /api/admin/uploads
 GET /api/admin/media?page=1&pageSize=12&q=&format=&sort=newest
   sort: newest | oldest | name | size
   → { data: { items: MediaAsset[], total, page, pageSize, totalBytes } }
-  说明：管理页一次性拉取 pageSize=500（上限 500）后在前端分页，与静态阶段交互一致。
+  说明：管理页一次性拉取 pageSize=500（上限 500）后在前端分页；分页条支持跳转页码与每页 12/24/48/96 条切换，选择持久化到 cookie `admin-media-page-size`，切换条数时回到第一页。
 
 GET /api/admin/media/:id/file
   → 200 图片二进制（同源代理 COS 原图）
