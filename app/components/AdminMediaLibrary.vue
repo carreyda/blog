@@ -53,6 +53,7 @@ let dragDepth = 0
 
 const uploadOpen = ref(false)
 const previewOpen = ref(false)
+const imagePreviewOpen = ref(false)
 const previewItem = ref<AdminMediaItem | null>(null)
 const cropOpen = ref(false)
 const cropTarget = ref<{ name: string; url: string } | null>(null)
@@ -640,7 +641,18 @@ async function onDrop(event: DragEvent): Promise<void> {
       <template #body>
         <div v-if="previewItem" class="preview-shell">
           <div class="preview-stage">
-            <img :src="previewItem.url" :alt="previewItem.name">
+            <button
+              type="button"
+              class="preview-image-button"
+              :aria-label="`查看大图 ${previewItem.name}`"
+              @click="imagePreviewOpen = true"
+            >
+              <img :src="previewItem.url" :alt="previewItem.name">
+              <span class="preview-image-hint">
+                <UIcon name="i-lucide-maximize-2" />
+                查看大图
+              </span>
+            </button>
           </div>
           <div class="preview-details">
             <div class="detail-row">
@@ -677,6 +689,9 @@ async function onDrop(event: DragEvent): Promise<void> {
             </UButton>
           </div>
           <div class="preview-footer-actions">
+            <UButton color="neutral" variant="outline" icon="i-lucide-maximize-2" @click="imagePreviewOpen = true">
+              查看大图
+            </UButton>
             <UButton color="neutral" variant="outline" icon="i-lucide-download" @click="downloadItem(previewItem)">
               下载
             </UButton>
@@ -688,6 +703,12 @@ async function onDrop(event: DragEvent): Promise<void> {
         </div>
       </template>
     </UModal>
+
+    <ImagePreviewDialog
+      v-model:open="imagePreviewOpen"
+      :src="previewItem?.url || ''"
+      :alt="previewItem ? `图片预览：${previewItem.name}` : ''"
+    />
 
     <UModal
       v-model:open="renameOpen"
@@ -1350,6 +1371,7 @@ async function onDrop(event: DragEvent): Promise<void> {
 }
 
 .preview-stage {
+  position: relative;
   display: grid;
   min-height: 240px;
   max-height: 56vh;
@@ -1364,12 +1386,52 @@ async function onDrop(event: DragEvent): Promise<void> {
   place-items: center;
 }
 
-.preview-stage img {
+.preview-image-button {
+  position: relative;
+  display: grid;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: zoom-in;
+  place-items: center;
+}
+
+.preview-image-button:focus-visible {
+  border-radius: 6px;
+  outline: 2px solid var(--admin-accent, var(--color-primary));
+  outline-offset: 4px;
+}
+
+.preview-image-button img {
+  display: block;
   max-width: 100%;
   max-height: 50vh;
   border-radius: 4px;
   object-fit: contain;
   box-shadow: var(--admin-shadow);
+}
+
+.preview-image-hint {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: rgb(0 0 0 / 58%);
+  color: #fff;
+  font-size: 11px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .15s ease;
+}
+
+.preview-image-button:hover .preview-image-hint,
+.preview-image-button:focus-visible .preview-image-hint {
+  opacity: 1;
 }
 
 .preview-details {
