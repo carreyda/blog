@@ -18,6 +18,8 @@ const related = computed(() => (relatedResponse.value?.data.items || [])
 const isFullscreen = ref(false)
 const coverPreviewOpen = ref(false)
 const tocOpen = ref(true)
+const sideTitleVisible = ref(false)
+const articleHeader = useTemplateRef<HTMLElement>('articleHeader')
 
 function syncFullscreen(): void {
   isFullscreen.value = Boolean(document.fullscreenElement)
@@ -42,6 +44,15 @@ function headerOffset(): number {
   return (header?.offsetHeight || 60) + 25
 }
 
+function updateSideTitle(): void {
+  const header = articleHeader.value
+  sideTitleVisible.value = Boolean(header && header.getBoundingClientRect().bottom <= 0)
+}
+
+function scrollToArticleTop(): void {
+  articleHeader.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+}
+
 function updateActiveHeading(): void {
   if (!headingElements.length) return
   if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4) {
@@ -62,6 +73,7 @@ function onSpyScroll(): void {
   spyTicking = true
   requestAnimationFrame(() => {
     updateActiveHeading()
+    updateSideTitle()
     spyTicking = false
   })
 }
@@ -71,6 +83,7 @@ onMounted(() => {
     .map(item => document.getElementById(item.id))
     .filter((element): element is HTMLElement => element instanceof HTMLElement)
   updateActiveHeading()
+  updateSideTitle()
   window.addEventListener('scroll', onSpyScroll, { passive: true })
   window.addEventListener('resize', onSpyScroll)
 })
@@ -108,7 +121,7 @@ useSeoMeta({
     </aside>
 
     <article class="article-card">
-      <header class="article-header">
+      <header ref="articleHeader" class="article-header">
         <h1>{{ post.title }}</h1>
         <div class="meta">
           <time :datetime="post.publishedAt" class="meta-item"><UIcon name="i-lucide-calendar" />{{ new Date(post.publishedAt).toLocaleDateString('zh-CN') }}</time>
@@ -127,6 +140,20 @@ useSeoMeta({
     </article>
 
     <aside class="article-side">
+      <Transition name="side-title">
+        <section v-if="sideTitleVisible" class="side-title-card" aria-label="当前文章">
+          <button
+            type="button"
+            class="side-title-button"
+            :aria-label="`回到文章顶部：${post.title}`"
+            @click="scrollToArticleTop"
+          >
+            <span class="side-title-label">当前文章</span>
+            <span class="side-title-text">{{ post.title }}</span>
+          </button>
+        </section>
+      </Transition>
+
       <CoverImage
         v-if="post.coverImageUrl"
         class="side-cover"
@@ -266,9 +293,72 @@ html:has(.article-page.is-fullscreen) .site-header {
   background: var(--color-background-secondary);
 }
 
+/* Scroll-revealed article title pinned above the sidebar cards. */
+.side-title-card {
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--article-card);
+}
+
+.side-title-button {
+  display: grid;
+  width: 100%;
+  gap: 4px;
+  padding: 12px 16px;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.side-title-button:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+  border-radius: 12px;
+}
+
+.side-title-label {
+  color: var(--color-text-muted);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: .08em;
+}
+
+.side-title-text {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--color-text);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.5;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.side-title-button:hover .side-title-text {
+  color: var(--color-primary);
+}
+
+.side-title-enter-active,
+.side-title-leave-active {
+  transition: opacity .18s ease, transform .18s ease;
+}
+
+.side-title-enter-from,
+.side-title-leave-to {
+  opacity: 0;
+  transform: translateY(-6px);
+}
+
+/* Reclaim the title card's height so related posts stay inside the sticky column. */
+.article-side:has(.side-title-card) .toc {
+  max-height: calc(100vh - var(--side-top) - 330px);
+}
+
 .article-header {
   display: grid;
   gap: 14px;
+  scroll-margin-top: calc(var(--site-header-height) + 24px);
 }
 
 .article-header h1 {
@@ -562,6 +652,12 @@ html:has(.article-page.is-fullscreen) .site-header {
   .side-cover {
     grid-column: 1 / -1;
     width: min(100%, 360px);
+  }
+
+  /* The sidebar is static below the article at this width, so the scroll-revealed
+     title would sit far above the reading position. */
+  .side-title-card {
+    display: none;
   }
 
   .toc {
