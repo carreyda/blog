@@ -123,6 +123,7 @@ useSeoMeta({
       </header>
 
       <ArticleImagePreview :html="post.contentHtml" />
+      <ArticleComments :key="post.id" />
     </article>
 
     <aside class="article-side">
