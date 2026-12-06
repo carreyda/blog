@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import type { ArticleWidthId } from '~/composables/useArticleWidth'
+
 type Tag = { id: number; name: string; slug: string }
 type TocItem = { id: string; text: string; level: number }
 type Post = { id: number; title: string; summary: string; coverImageUrl: string | null; publishedAt: string; updatedAt: string; readingMinutes: number; tags: Tag[]; seoTitle: string | null; seoDescription: string | null; contentHtml: string; toc: TocItem[] }
@@ -21,6 +23,9 @@ const tocOpen = ref(true)
 const sideTitleVisible = ref(false)
 const articleHeader = useTemplateRef<HTMLElement>('articleHeader')
 const canEditPost = ref(false)
+const { width: articleWidth, current: currentArticleWidth, widths: articleWidths, setWidth: setArticleWidth } = useArticleWidth()
+const widthMenuOpen = ref(false)
+const widthMenuRoot = useTemplateRef<HTMLElement>('widthMenuRoot')
 
 function syncFullscreen(): void {
   isFullscreen.value = Boolean(document.fullscreenElement)
@@ -45,6 +50,16 @@ onMounted(async () => {
   }
 })
 
+onMounted(() => {
+  document.addEventListener('pointerdown', onWidthMenuPointerDown)
+  document.addEventListener('keydown', onWidthMenuKeydown)
+})
+
+onBeforeUnmount(() => {
+  document.removeEventListener('pointerdown', onWidthMenuPointerDown)
+  document.removeEventListener('keydown', onWidthMenuKeydown)
+})
+
 const activeHeadingId = ref('')
 let headingElements: HTMLElement[] = []
 let spyTicking = false
@@ -61,6 +76,25 @@ function updateSideTitle(): void {
 
 function scrollToArticleTop(): void {
   articleHeader.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+}
+
+function selectArticleWidth(id: ArticleWidthId): void {
+  setArticleWidth(id)
+  widthMenuOpen.value = false
+  nextTick(() => {
+    updateActiveHeading()
+    updateSideTitle()
+  })
+}
+
+function onWidthMenuPointerDown(event: PointerEvent): void {
+  if (!widthMenuOpen.value) return
+  const root = widthMenuRoot.value
+  if (root && !root.contains(event.target as Node)) widthMenuOpen.value = false
+}
+
+function onWidthMenuKeydown(event: KeyboardEvent): void {
+  if (event.key === 'Escape') widthMenuOpen.value = false
 }
 
 function updateActiveHeading(): void {
@@ -128,6 +162,39 @@ useSeoMeta({
       >
         <UIcon :name="isFullscreen ? 'i-lucide-minimize-2' : 'i-lucide-maximize-2'" />
       </button>
+
+      <div ref="widthMenuRoot" class="rail-width">
+        <button
+          type="button"
+          class="rail-button rail-width-toggle"
+          :class="{ 'is-active': widthMenuOpen }"
+          :aria-label="`阅读宽度：${currentArticleWidth.label}（点击选择）`"
+          :title="`阅读宽度：${currentArticleWidth.label}`"
+          aria-haspopup="menu"
+          :aria-expanded="widthMenuOpen"
+          @click="widthMenuOpen = !widthMenuOpen"
+        >
+          <UIcon name="i-lucide-columns-3" />
+        </button>
+        <Transition name="rail-menu">
+          <div v-if="widthMenuOpen" class="rail-width-menu" role="menu" aria-label="阅读宽度">
+            <button
+              v-for="option in articleWidths"
+              :key="option.id"
+              type="button"
+              class="rail-width-option"
+              :class="{ 'is-active': option.id === articleWidth }"
+              role="menuitemradio"
+              :aria-checked="option.id === articleWidth"
+              @click="selectArticleWidth(option.id)"
+            >
+              <UIcon v-if="option.id === articleWidth" name="i-lucide-check" class="rail-width-check" />
+              <span>{{ option.label }}</span>
+            </button>
+          </div>
+        </Transition>
+      </div>
+
       <NuxtLink
         v-if="canEditPost"
         :to="`/admin/posts/${post.id}/edit`"
@@ -236,6 +303,37 @@ html.dark {
   --article-card: #171717;
 }
 
+/* Reading-width presets (driven by useArticleWidth via html[data-article-width]).
+   The fallback values in the rules below equal the "standard" preset. */
+html[data-article-width='compact'] {
+  --article-shell-max: 1392px;
+  --article-card-max: 760px;
+  --article-body-size: 15px;
+}
+
+html[data-article-width='standard'] {
+  --article-shell-max: 1504px;
+  --article-card-max: 872px;
+  --article-body-size: 15px;
+}
+
+html[data-article-width='wide'] {
+  --article-shell-max: 1672px;
+  --article-card-max: 1040px;
+  --article-body-size: 16px;
+}
+
+html[data-article-width='xl'] {
+  --article-shell-max: 1832px;
+  --article-card-max: 1180px;
+  --article-body-size: 17px;
+}
+
+.site-shell .site-main--article {
+  width: min(calc(100% - 64px), var(--article-shell-max, 1504px));
+  transition: width .22s ease;
+}
+
 body:has(.article-page) {
   background: var(--article-canvas);
 }
@@ -243,12 +341,14 @@ body:has(.article-page) {
 .article-page {
   display: grid;
   /* Equal flexible gutters keep the article centered; the TOC gets the right
-     gutter and the reading tools the left one. The card stops growing at 872px. */
-  grid-template-columns: minmax(220px, 1fr) minmax(0, 872px) minmax(220px, 1fr);
+     gutter and the reading tools the left one. The card grows with the chosen
+     reading-width preset (fallback = standard 872px). */
+  grid-template-columns: minmax(220px, 1fr) minmax(0, var(--article-card-max, 872px)) minmax(220px, 1fr);
   grid-template-areas: "rail card side";
   gap: 20px 24px;
   align-items: start;
   padding: 12px 0 24px;
+  transition: grid-template-columns .22s ease;
 }
 
 /* Focus mode: keep only the article and the fullscreen toggle. */
@@ -292,6 +392,73 @@ html:has(.article-page.is-fullscreen) .site-header {
 
 .rail-button :deep(svg) {
   font-size: 18px;
+}
+
+/* Reading-width picker: a small popover to the right of the rail button. */
+.rail-width {
+  position: relative;
+}
+
+.rail-width-toggle.is-active {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+}
+
+.rail-width-menu {
+  position: absolute;
+  top: 50%;
+  left: calc(100% + 10px);
+  z-index: 30;
+  display: grid;
+  min-width: 108px;
+  gap: 2px;
+  padding: 6px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--article-card);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, .35);
+  transform: translateY(-50%);
+}
+
+.rail-width-option {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.rail-width-option:hover {
+  background: var(--color-background-secondary);
+  color: var(--color-primary);
+}
+
+.rail-width-option.is-active {
+  color: var(--color-primary);
+  font-weight: 600;
+}
+
+.rail-width-check {
+  flex: none;
+  font-size: 13px;
+}
+
+.rail-menu-enter-active,
+.rail-menu-leave-active {
+  transition: opacity .16s ease, transform .16s ease;
+}
+
+.rail-menu-enter-from,
+.rail-menu-leave-to {
+  opacity: 0;
+  transform: translate(-4px, -50%);
 }
 
 .article-card {
@@ -542,7 +709,7 @@ html:has(.article-page.is-fullscreen) .site-header {
 .markdown-body {
   min-width: 0;
   font-family: system-ui,"Microsoft YaHei UI","Microsoft YaHei",sans-serif;
-  font-size: 15px;
+  font-size: var(--article-body-size, 15px);
   line-height: 1.85;
   overflow-wrap: anywhere;
 }
@@ -685,6 +852,12 @@ html:has(.article-page.is-fullscreen) .site-header {
     overflow-y: auto;
     overscroll-behavior: contain;
   }
+
+  /* The width presets are a desktop reading aid; keep the body size stable on
+     smaller screens. */
+  html[data-article-width] {
+    --article-body-size: 15px;
+  }
 }
 
 @media (max-width: 900px) {
@@ -716,6 +889,13 @@ html:has(.article-page.is-fullscreen) .site-header {
 
   .toc {
     max-height: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .site-shell .site-main--article,
+  .article-page {
+    transition: none;
   }
 }
 </style>
