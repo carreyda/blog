@@ -4,22 +4,32 @@ type TagSummary = Tag & { postCount: number }
 type Post = { id: number; title: string; summary: string; coverImageUrl: string | null; publishedAt: string; readingMinutes: number; tags: Tag[] }
 const route = useRoute()
 const router = useRouter()
+const PAGE_SIZES = [10, 20, 30, 50] as const
+const DEFAULT_PAGE_SIZE = 10
 const page = computed(() => Math.max(1, Number.parseInt(String(route.query.page || '1'), 10) || 1))
+const pageSize = computed(() => {
+  const raw = Number.parseInt(String(route.query.size || ''), 10)
+  return (PAGE_SIZES as readonly number[]).includes(raw) ? raw : DEFAULT_PAGE_SIZE
+})
 const searchInput = ref(String(route.query.q || ''))
-const query = computed(() => ({ page: page.value, pageSize: 10, q: route.query.q || undefined, tag: route.query.tag || undefined }))
+const query = computed(() => ({ page: page.value, pageSize: pageSize.value, q: route.query.q || undefined, tag: route.query.tag || undefined }))
 const { data: response, pending } = await useFetch<{ data: { items: Post[]; total: number; pageSize: number } }>('/api/posts', { query })
 const { data: tagsResponse } = await useFetch<{ data: TagSummary[] }>('/api/tags')
 const posts = computed(() => response.value?.data.items || [])
 const total = computed(() => response.value?.data.total || 0)
+const totalPages = computed(() => Math.max(1, Math.ceil(total.value / pageSize.value)))
 const tags = computed(() => tagsResponse.value?.data || [])
 const currentTag = computed(() => tags.value.find(tag => tag.slug === String(route.query.tag || '')))
 const pageTitle = computed(() => route.query.tag ? `# ${currentTag.value?.name || route.query.tag}` : '文章')
 useSeoMeta({ title: '文章', description: '技术文章与学习记录' })
 watch(() => route.query.q, value => { searchInput.value = String(value || '') })
+watch([totalPages, page], ([maxPage, currentPage]) => {
+  if (import.meta.client && total.value > 0 && currentPage > maxPage) changePage(maxPage)
+}, { immediate: true })
 function search() {
   const q = searchInput.value.trim()
   searchInput.value = q
-  router.push({ query: { ...(q ? { q } : {}), ...(route.query.tag ? { tag: route.query.tag } : {}) } })
+  router.push({ query: { ...route.query, page: undefined, q: q || undefined } })
 }
 function clearSearch() {
   searchInput.value = ''
@@ -28,12 +38,22 @@ function clearSearch() {
 function changePage(value: number) {
   router.push({ query: { ...route.query, page: value > 1 ? value : undefined } })
 }
+function changePageSize(value: number) {
+  router.push({
+    query: {
+      ...route.query,
+      page: undefined,
+      size: value === DEFAULT_PAGE_SIZE ? undefined : value,
+    },
+  })
+}
 function tagLink(slug?: string) {
   return {
     path: '/blog',
     query: {
       ...(slug ? { tag: slug } : {}),
       ...(route.query.q ? { q: String(route.query.q) } : {}),
+      ...(pageSize.value !== DEFAULT_PAGE_SIZE ? { size: pageSize.value } : {}),
     },
   }
 }
@@ -119,11 +139,14 @@ function openPreview(post: Post) {
         </article>
       </div>
 
-      <nav v-if="total > 10" class="pagination" aria-label="文章分页">
-        <button :disabled="page <= 1" @click="changePage(page - 1)">上一页</button>
-        <span>第 {{ page }} / {{ Math.ceil(total / 10) }} 页</span>
-        <button :disabled="page >= Math.ceil(total / 10)" @click="changePage(page + 1)">下一页</button>
-      </nav>
+      <BlogPagination
+        v-if="total > 10 || pageSize !== 10"
+        :page="page"
+        :total="total"
+        :page-size="pageSize"
+        @update:page="changePage"
+        @update:page-size="changePageSize"
+      />
     </div>
 
     <ImagePreviewDialog
@@ -398,35 +421,6 @@ function openPreview(post: Post) {
   margin-top: 12px;
   color: var(--color-primary);
   font-size: 11px;
-}
-
-.pagination {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 16px;
-  margin-top: 28px;
-  font-size: 12px;
-}
-
-.pagination button {
-  padding: 8px 14px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--color-text-secondary);
-  cursor: pointer;
-  transition: color .15s ease, border-color .15s ease;
-}
-
-.pagination button:hover:not(:disabled) {
-  border-color: var(--color-primary);
-  color: var(--color-primary);
-}
-
-.pagination button:disabled {
-  cursor: not-allowed;
-  opacity: .4;
 }
 
 .empty {
