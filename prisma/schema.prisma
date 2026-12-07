@@ -13,6 +13,7 @@ enum UserRole {
 enum PostStatus {
   PUBLISHED
   ARCHIVED
+  PENDING
 }
 
 enum ProjectStatus {

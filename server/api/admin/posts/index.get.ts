@@ -17,7 +17,7 @@ export default defineEventHandler(async (event) => {
   const page = Math.max(1, Number.parseInt(String(query.page || '1'), 10) || 1)
   const pageSize = Math.min(50, Math.max(1, Number.parseInt(String(query.pageSize || '20'), 10) || 20))
   const q = String(query.q || '').trim().slice(0, 200)
-  const status: PostStatus | undefined = query.status === 'PUBLISHED' || query.status === 'ARCHIVED' ? query.status : undefined
+  const status: PostStatus | undefined = query.status === 'PUBLISHED' || query.status === 'ARCHIVED' || query.status === 'PENDING' ? query.status : undefined
   const tagId = Number.parseInt(String(query.tagId || ''), 10)
   const sort = parseSortField(query.sort)
   const order = parseOrder(query.order)

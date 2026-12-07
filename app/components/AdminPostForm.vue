@@ -10,7 +10,7 @@ type Post = {
   coverImageUrl: string | null
   seoTitle: string | null
   seoDescription: string | null
-  status: 'PUBLISHED' | 'ARCHIVED'
+  status: 'PUBLISHED' | 'ARCHIVED' | 'PENDING'
   tags: Tag[]
 }
 
@@ -31,7 +31,7 @@ const form = reactive({
   contentMarkdown: props.post?.contentMarkdown || '', coverImageUrl: props.post?.coverImageUrl || '',
   seoTitle: props.post?.seoTitle || '', seoDescription: props.post?.seoDescription || '',
   tagIds: props.post?.tags.map(tag => tag.id) || [] as number[],
-  status: props.post?.status || 'PUBLISHED' as 'PUBLISHED' | 'ARCHIVED',
+  status: props.post?.status || 'PUBLISHED' as 'PUBLISHED' | 'ARCHIVED' | 'PENDING',
 })
 const pending = ref(false)
 const isFullscreen = ref(false)
@@ -41,20 +41,24 @@ const tags = computed(() => tagResponse.value?.data || [])
 const wordCount = computed(() => form.contentMarkdown.trim() ? form.contentMarkdown.trim().split(/\s+/).length : 0)
 const readingTime = computed(() => Math.max(1, Math.ceil(wordCount.value / 250)))
 
+const statusLabels = { PUBLISHED: '已发布', ARCHIVED: '已下线', PENDING: '待发布' } as const
+const canSaveAsPending = computed(() => !props.post || form.status === 'ARCHIVED')
+
 async function save(status = form.status) {
   if (pending.value || !session.value) return
   pending.value = true
   try {
-    const successMessage = !props.post ? '文章已发布'
-      : status !== form.status ? (status === 'ARCHIVED' ? '文章已下线' : '文章已重新发布') : '文章已保存'
+    const successMessage = !props.post
+      ? (status === 'PENDING' ? '文章已保存为待发布' : '文章已发布')
+      : status !== form.status
+        ? (status === 'PENDING' ? '文章已保存为待发布' : status === 'ARCHIVED' ? '文章已下线' : '文章已发布')
+        : '文章已保存'
     const { status: _currentStatus, ...content } = form
-    const body = props.post ? { ...content, status } : content
-    if (props.post) {
-      await $fetch(`/api/admin/posts/${props.post.id}`, { method: 'PUT', body, headers: { 'X-CSRF-Token': session.value.csrfToken } })
-    }
-    else {
-      await $fetch('/api/admin/posts', { method: 'POST', body, headers: { 'X-CSRF-Token': session.value.csrfToken } })
-    }
+    await $fetch(props.post ? `/api/admin/posts/${props.post.id}` : '/api/admin/posts', {
+      method: props.post ? 'PUT' : 'POST',
+      body: { ...content, status },
+      headers: { 'X-CSRF-Token': session.value.csrfToken },
+    })
     form.status = status
     await navigateTo('/admin/posts')
     notifySuccess(successMessage)
@@ -77,18 +81,28 @@ function toggleTag(id: number): void {
   else form.tagIds.push(id)
 }
 
-function submitPublish(): void {
+function validateBeforeSave(): boolean {
   if (!form.title.trim()) {
     publishOpen.value = true
-    notifyError(new Error('请先填写文章标题'), '还不能发布')
-    return
+    notifyError(new Error('请先填写文章标题'), '还不能保存')
+    return false
   }
   if (!form.summary.trim()) {
     publishOpen.value = true
-    notifyError(new Error('请补一段摘要，它会出现在列表与分享卡片里'), '还不能发布')
-    return
+    notifyError(new Error('请补一段摘要，它会出现在列表与分享卡片里'), '还不能保存')
+    return false
   }
+  return true
+}
+
+function submitPublish(): void {
+  if (!validateBeforeSave()) return
   void save()
+}
+
+function submitPending(): void {
+  if (!validateBeforeSave()) return
+  void save('PENDING')
 }
 
 function baseName(name: string): string {
@@ -199,14 +213,15 @@ onBeforeUnmount(() => window.removeEventListener('keydown', shortcut))
     >
     <div class="post-bar">
       <div class="bar-state">
-        <span class="status-dot" :class="{ 'status-dot--muted': form.status === 'ARCHIVED' }" />
-        <strong>{{ form.status === 'PUBLISHED' ? '已发布' : '已下线' }}</strong>
+        <span class="status-dot" :class="{ 'status-dot--muted': form.status !== 'PUBLISHED' }" />
+        <strong>{{ statusLabels[form.status] }}</strong>
         <span class="bar-meta">{{ wordCount }} 字 · 约 {{ readingTime }} 分钟</span>
       </div>
       <div class="bar-actions">
         <UButton type="button" to="/admin/posts" size="sm" color="neutral" variant="ghost" icon="i-lucide-arrow-left">返回列表</UButton>
         <UButton v-if="props.post && form.status === 'PUBLISHED'" type="button" size="sm" color="neutral" variant="outline" :loading="pending" @click="save('ARCHIVED')">下线</UButton>
         <UButton v-if="props.post && form.status === 'ARCHIVED'" type="button" size="sm" color="primary" variant="outline" :loading="pending" @click="save('PUBLISHED')">重新发布</UButton>
+        <UButton v-if="props.post && form.status === 'PENDING'" type="button" size="sm" color="primary" variant="outline" :loading="pending" @click="save('PUBLISHED')">发布</UButton>
         <UButton type="button" size="sm" icon="i-lucide-send" :disabled="pending" title="Ctrl + S" @click="openPublish">{{ props.post ? '更新文章' : '发布文章' }}</UButton>
       </div>
     </div>
@@ -240,7 +255,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', shortcut))
         <header class="publish-head">
           <div>
             <h2>{{ props.post ? '更新文章' : '发布文章' }}</h2>
-            <p>确认标签、封面与摘要后即可发布。</p>
+            <p>确认标签、封面与摘要后即可发布，也可以先存为待发布。</p>
           </div>
           <UButton type="button" size="xs" color="neutral" variant="ghost" icon="i-lucide-x" aria-label="关闭发布面板" @click="publishOpen = false" />
         </header>
@@ -303,6 +318,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', shortcut))
 
         <footer class="publish-foot">
           <UButton type="button" color="neutral" variant="ghost" @click="publishOpen = false">取消</UButton>
+          <UButton v-if="canSaveAsPending" type="button" color="neutral" variant="outline" icon="i-lucide-clock" :loading="pending" @click="submitPending">存为待发布</UButton>
           <UButton type="button" icon="i-lucide-check" :loading="pending" @click="submitPublish">{{ props.post ? '确定并更新' : '确定并发布' }}</UButton>
         </footer>
       </aside>

@@ -8,13 +8,19 @@ export default defineEventHandler(async (event) => {
   const { tagIds, ...content } = parsed.data
   await assertTagsExist(tagIds)
 
-  const exists = await usePrisma().post.count({ where: { id } })
-  if (!exists) return apiError(event, 404, 'POST_NOT_FOUND', '文章不存在')
+  const existing = await usePrisma().post.findUnique({ where: { id }, select: { status: true } })
+  if (!existing) return apiError(event, 404, 'POST_NOT_FOUND', '文章不存在')
+  // A pending draft only gets its publication timestamp when it actually goes live.
+  const publishNow = content.status === 'PUBLISHED' && existing.status === 'PENDING'
   const post = await usePrisma().$transaction(async (tx) => {
     await tx.postTag.deleteMany({ where: { postId: id } })
     return tx.post.update({
       where: { id },
-      data: { ...content, tags: { create: tagIds.map(tagId => ({ tagId })) } },
+      data: {
+        ...content,
+        ...(publishNow ? { publishedAt: new Date() } : {}),
+        tags: { create: tagIds.map(tagId => ({ tagId })) },
+      },
       select: adminPostSelect,
     })
   })

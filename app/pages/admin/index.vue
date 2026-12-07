@@ -2,7 +2,7 @@
 definePageMeta({ layout: 'admin' })
 useSeoMeta({ title: '仪表盘' })
 
-type OverviewPost = { id: number; title: string; viewCount?: number; updatedAt?: string; status?: 'PUBLISHED' | 'ARCHIVED' }
+type OverviewPost = { id: number; title: string; viewCount?: number; updatedAt?: string; status?: 'PUBLISHED' | 'ARCHIVED' | 'PENDING' }
 type Overview = { totalPosts: number; publishedPosts: number; totalViews: number; topPosts: OverviewPost[]; recentPosts: OverviewPost[] }
 
 const session = useState<{ user: { username: string } } | null>('admin-session')
@@ -360,7 +360,7 @@ const chart = computed(() => {
           <tbody>
             <tr v-for="post in data.topPosts.slice(0, 5)" :key="post.id">
               <td class="cell-title"><NuxtLink :to="`/admin/posts/${post.id}/edit`">{{ post.title }}</NuxtLink></td>
-              <td><UBadge :color="post.status === 'ARCHIVED' ? 'neutral' : 'success'" variant="subtle" size="sm">{{ post.status === 'ARCHIVED' ? '已归档' : '已发布' }}</UBadge></td>
+              <td><UBadge :color="post.status === 'ARCHIVED' ? 'neutral' : post.status === 'PENDING' ? 'warning' : 'success'" variant="subtle" size="sm">{{ post.status === 'ARCHIVED' ? '已归档' : post.status === 'PENDING' ? '待发布' : '已发布' }}</UBadge></td>
               <td class="num">{{ formatNumber(post.viewCount || 0) }}</td>
               <td class="cell-time">{{ formatDate(post.updatedAt) }}</td>
             </tr>

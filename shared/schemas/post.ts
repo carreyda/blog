@@ -13,9 +13,11 @@ export const postContentSchema = z.object({
   tagIds: z.array(z.number().int().positive()).max(30).transform(ids => [...new Set(ids)]),
 }).strict()
 
-export const createPostSchema = postContentSchema
+export const createPostSchema = postContentSchema.extend({
+  status: z.enum(['PUBLISHED', 'PENDING']).default('PUBLISHED'),
+})
 export const updatePostSchema = postContentSchema.extend({
-  status: z.enum(['PUBLISHED', 'ARCHIVED']),
+  status: z.enum(['PUBLISHED', 'ARCHIVED', 'PENDING']),
 })
 
 export type PostFormInput = z.input<typeof postContentSchema>

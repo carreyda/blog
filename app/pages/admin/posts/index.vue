@@ -2,7 +2,21 @@
 definePageMeta({ layout: 'admin' })
 useSeoMeta({ title: '文章管理' })
 
-type Post = { id: number; title: string; status: 'PUBLISHED' | 'ARCHIVED'; viewCount: number; publishedAt: string; createdAt: string; updatedAt: string; tags: { id: number; name: string }[] }
+type Post = {
+  id: number
+  title: string
+  summary: string
+  contentMarkdown: string
+  coverImageUrl: string | null
+  seoTitle: string | null
+  seoDescription: string | null
+  status: 'PUBLISHED' | 'ARCHIVED' | 'PENDING'
+  viewCount: number
+  publishedAt: string
+  createdAt: string
+  updatedAt: string
+  tags: { id: number; name: string }[]
+}
 type SortField = 'title' | 'viewCount' | 'createdAt' | 'updatedAt'
 type SortOrder = 'asc' | 'desc'
 
@@ -10,6 +24,7 @@ const session = useState<{ csrfToken: string } | null>('admin-session')
 const { notifySuccess, notifyError } = useAdminFeedback()
 const { confirm } = useAdminConfirm()
 const deletingId = ref<number | null>(null)
+const publishingId = ref<number | null>(null)
 const search = ref('')
 const status = ref('ALL')
 const page = ref(1)
@@ -18,8 +33,11 @@ const order = ref<SortOrder>('desc')
 const statusItems = [
   { label: '全部状态', value: 'ALL' },
   { label: '已发布', value: 'PUBLISHED' },
+  { label: '待发布', value: 'PENDING' },
   { label: '已归档', value: 'ARCHIVED' },
 ]
+const statusLabel = (value: Post['status']) => ({ PUBLISHED: '已发布', PENDING: '待发布', ARCHIVED: '已归档' })[value]
+const statusColor = (value: Post['status']) => ({ PUBLISHED: 'success', PENDING: 'warning', ARCHIVED: 'neutral' } as const)[value]
 const query = computed(() => ({
   page: page.value,
   pageSize: 20,
@@ -71,6 +89,34 @@ async function remove(post: Post) {
     notifyError(error, '删除文章失败')
   } finally {
     deletingId.value = null
+  }
+}
+
+async function publish(post: Post) {
+  if (!session.value || publishingId.value !== null) return
+  if (!(await confirm({ title: '发布文章', message: `确定发布《${post.title}》吗？发布后前台立即可见。`, confirmLabel: '发布', color: 'primary' }))) return
+  publishingId.value = post.id
+  try {
+    await $fetch(`/api/admin/posts/${post.id}`, {
+      method: 'PUT',
+      headers: { 'X-CSRF-Token': session.value.csrfToken },
+      body: {
+        title: post.title,
+        summary: post.summary,
+        contentMarkdown: post.contentMarkdown,
+        coverImageUrl: post.coverImageUrl || '',
+        seoTitle: post.seoTitle || '',
+        seoDescription: post.seoDescription || '',
+        tagIds: post.tags.map(tag => tag.id),
+        status: 'PUBLISHED',
+      },
+    })
+    await refresh()
+    notifySuccess('文章已发布')
+  } catch (error) {
+    notifyError(error, '发布文章失败')
+  } finally {
+    publishingId.value = null
   }
 }
 </script>
@@ -141,7 +187,7 @@ async function remove(post: Post) {
                 <NuxtLink :to="`/admin/posts/${post.id}/edit`" class="post-title">{{ post.title }}</NuxtLink>
                 <div class="post-tags"><span v-for="tag in post.tags" :key="tag.id">{{ tag.name }}</span><span v-if="!post.tags.length">无标签</span></div>
               </td>
-              <td><UBadge :color="post.status === 'PUBLISHED' ? 'success' : 'neutral'" variant="subtle" size="sm">{{ post.status === 'PUBLISHED' ? '已发布' : '已归档' }}</UBadge></td>
+              <td><UBadge :color="statusColor(post.status)" variant="subtle" size="sm">{{ statusLabel(post.status) }}</UBadge></td>
               <td class="col-num"><span class="metric"><UIcon name="i-lucide-eye" />{{ post.viewCount.toLocaleString('zh-CN') }}</span></td>
               <td class="cell-time">{{ formatDate(post.updatedAt) }}</td>
               <td class="cell-time">{{ formatDate(post.createdAt) }}</td>
@@ -159,6 +205,9 @@ async function remove(post: Post) {
                       size="xs"
                       :aria-label="`查看 ${post.title}`"
                     />
+                  </UTooltip>
+                  <UTooltip v-if="post.status === 'PENDING'" text="发布" :delay-duration="250">
+                    <UButton icon="i-lucide-send" color="primary" variant="ghost" square size="xs" :aria-label="`发布 ${post.title}`" :loading="publishingId === post.id" :disabled="publishingId !== null" @click="publish(post)" />
                   </UTooltip>
                   <UTooltip text="编辑" :delay-duration="250">
                     <UButton :to="`/admin/posts/${post.id}/edit`" icon="i-lucide-pencil" color="neutral" variant="ghost" square size="xs" :aria-label="`编辑 ${post.title}`" />
