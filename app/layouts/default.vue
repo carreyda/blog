@@ -26,23 +26,25 @@ const scrollToTop = () => {
 <template>
   <div class="site-shell">
     <header class="site-header">
-      <NuxtLink class="brand" to="/" aria-label="返回首页">
-        <span class="brand-mark" :class="{ 'brand-mark--image': logoUrl && !logoLoadFailed }" aria-hidden="true">
-          <img v-if="logoUrl && !logoLoadFailed" :src="logoUrl" alt="" @error="logoLoadFailed = true">
-          <template v-else><i /><i /></template>
-        </span>
-        <span>{{ siteName }}</span>
-      </NuxtLink>
+      <div class="site-header-inner">
+        <NuxtLink class="brand" to="/" aria-label="返回首页">
+          <span class="brand-mark" :class="{ 'brand-mark--image': logoUrl && !logoLoadFailed }" aria-hidden="true">
+            <img v-if="logoUrl && !logoLoadFailed" :src="logoUrl" alt="" @error="logoLoadFailed = true">
+            <template v-else><i /><i /></template>
+          </span>
+          <span>{{ siteName }}</span>
+        </NuxtLink>
 
-      <div class="site-header-actions">
-        <nav class="site-nav" aria-label="主导航">
-          <NuxtLink to="/">首页</NuxtLink>
-          <NuxtLink to="/blog">文章</NuxtLink>
-          <NuxtLink to="/projects">项目</NuxtLink>
-          <NuxtLink to="/bookmarks">收藏</NuxtLink>
-          <NuxtLink to="/about">关于</NuxtLink>
-        </nav>
-        <ColorModeSwitcher />
+        <div class="site-header-actions">
+          <nav class="site-nav" aria-label="主导航">
+            <NuxtLink to="/">首页</NuxtLink>
+            <NuxtLink to="/blog">文章</NuxtLink>
+            <NuxtLink to="/projects">项目</NuxtLink>
+            <NuxtLink to="/bookmarks">收藏</NuxtLink>
+            <NuxtLink to="/about">关于</NuxtLink>
+          </nav>
+          <ColorModeSwitcher />
+        </div>
       </div>
     </header>
 
