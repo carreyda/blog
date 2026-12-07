@@ -825,11 +825,18 @@ html:has(.article-page.is-fullscreen) .site-header {
 
   .article-side {
     position: static;
-    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+
+  /* A lone sidebar card should use the whole row instead of half of it. */
+  .article-side:not(:has(.side-card ~ .side-card)) .side-card {
+    grid-column: 1 / -1;
   }
 
   .side-cover {
     grid-column: 1 / -1;
+    justify-self: center;
     width: min(100%, 360px);
   }
 
@@ -881,6 +888,12 @@ html:has(.article-page.is-fullscreen) .site-header {
 
   .toc {
     max-height: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .article-side {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
