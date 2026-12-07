@@ -234,7 +234,6 @@ useSeoMeta({
             :aria-label="`回到文章顶部：${post.title}`"
             @click="scrollToArticleTop"
           >
-            <span class="side-title-label">当前文章</span>
             <span class="side-title-text">{{ post.title }}</span>
           </button>
         </section>
@@ -502,13 +501,6 @@ html:has(.article-page.is-fullscreen) .site-header {
   outline: 2px solid var(--color-primary);
   outline-offset: -2px;
   border-radius: 12px;
-}
-
-.side-title-label {
-  color: var(--color-text-muted);
-  font-size: 10px;
-  font-weight: 500;
-  letter-spacing: .08em;
 }
 
 .side-title-text {
