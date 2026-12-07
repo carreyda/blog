@@ -481,6 +481,9 @@ html:has(.article-page.is-fullscreen) .site-header {
 
 /* Scroll-revealed article title pinned above the sidebar cards. */
 .side-title-card {
+  position: sticky;
+  top: 0;
+  z-index: 2;
   overflow: hidden;
   border-radius: 12px;
   background: var(--article-card);
@@ -589,6 +592,13 @@ html:has(.article-page.is-fullscreen) .site-header {
   display: grid;
   grid-area: side;
   gap: 12px;
+  /* Leave room for the page footer + bottom margins (136px) so the column keeps the same
+     60px gap under the header even when the page is scrolled to the end; taller sidebar
+     content scrolls inside the column instead of sliding the whole column up. */
+  max-height: calc(100vh - var(--side-top) - 140px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
 }
 
 .side-card {
@@ -827,6 +837,9 @@ html:has(.article-page.is-fullscreen) .site-header {
     position: static;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: start;
+    /* The static sidebar is laid out under the article, not pinned to the viewport. */
+    max-height: none;
+    overflow: visible;
   }
 
   /* A lone sidebar card should use the whole row instead of half of it. */
