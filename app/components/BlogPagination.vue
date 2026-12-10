@@ -139,10 +139,8 @@ watch(() => props.page, () => { jumpInput.value = '' })
 <style scoped>
 .pagination {
   display: grid;
-  grid-template-columns: 1fr auto;
-  grid-template-areas:
-    "summary tools"
-    "pages pages";
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-areas: "summary pages tools";
   align-items: center;
   gap: 12px 20px;
   margin-top: 34px;
@@ -237,6 +235,7 @@ watch(() => props.page, () => { jumpInput.value = '' })
   grid-area: tools;
   align-items: center;
   justify-content: flex-end;
+  justify-self: end;
   flex-wrap: nowrap;
   gap: 14px;
   white-space: nowrap;
@@ -290,7 +289,7 @@ watch(() => props.page, () => { jumpInput.value = '' })
   outline-offset: 1px;
 }
 
-@media (max-width: 900px) {
+@media (max-width: 1330px) {
   .pagination {
     grid-template-columns: 1fr;
     grid-template-areas:
@@ -304,6 +303,7 @@ watch(() => props.page, () => { jumpInput.value = '' })
 
   .pagination-tools {
     justify-content: center;
+    justify-self: center;
     flex-wrap: wrap;
   }
 }
