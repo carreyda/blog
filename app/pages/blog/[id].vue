@@ -592,6 +592,11 @@ html:has(.article-page.is-fullscreen) .site-header {
   display: grid;
   grid-area: side;
   gap: 12px;
+  /* Auto rows must stay at their content size. With the column height capped, the
+     default stretch alignment can hand the leftover height to the cover row and
+     shrink it below the 16:9 image height, which then overlaps the TOC card. */
+  grid-auto-rows: max-content;
+  align-content: start;
   /* Leave room for the page footer + bottom margins (136px) so the column keeps the same
      60px gap under the header even when the page is scrolled to the end; taller sidebar
      content scrolls inside the column instead of sliding the whole column up. */
