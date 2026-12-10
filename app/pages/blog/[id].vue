@@ -261,7 +261,7 @@ useSeoMeta({
               v-for="item in post.toc"
               :key="item.id"
               :href="`#${item.id}`"
-              :style="{ paddingLeft: `${(item.level - 2) * 14}px` }"
+              :style="{ paddingLeft: `${10 + (item.level - 2) * 14}px` }"
               :class="{ 'is-active': item.id === activeHeadingId }"
               :aria-current="item.id === activeHeadingId ? 'location' : undefined"
               @click="activeHeadingId = item.id"
@@ -663,15 +663,17 @@ html:has(.article-page.is-fullscreen) .site-header {
   /* Room for the card chrome and the related list below, so the whole column still fits
      under the header instead of running off the bottom of the screen. */
   max-height: calc(100vh - var(--side-top) - 250px);
-  gap: 8px;
-  margin: 0 -6px;
-  padding: 2px 6px;
+  gap: 3px;
+  margin: -4px -10px;
+  padding: 4px 10px;
   overflow-y: auto;
   overscroll-behavior: contain;
   font-size: 12px;
 }
 
 .toc a {
+  display: block;
+  padding: 4px 10px;
   color: var(--color-text-secondary);
   line-height: 1.55;
   border-radius: 6px;
@@ -680,12 +682,13 @@ html:has(.article-page.is-fullscreen) .site-header {
 
 .toc a:hover {
   color: var(--color-primary);
+  background: var(--color-background-secondary);
 }
 
 .toc a.is-active {
   color: var(--color-primary);
   font-weight: 600;
-  background: color-mix(in srgb, var(--color-primary) 9%, transparent);
+  background: color-mix(in srgb, var(--color-primary) 12%, transparent);
 }
 
 .related-list {
