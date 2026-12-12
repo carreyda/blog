@@ -53,17 +53,22 @@ onMounted(async () => {
   const i18n = (window as Window & { VditorI18n?: IOptions['i18n'] }).VditorI18n
   if (!i18n) throw new Error('Vditor Chinese language pack failed to load')
   const narrowScreen = window.matchMedia('(max-width: 720px)').matches
+  const isDark = colorMode.value === 'dark'
   editor = new Vditor(container.value, {
     cdn: '/vendor/vditor',
     i18n,
     lang: 'zh_CN',
     value: props.modelValue,
     mode: narrowScreen ? 'ir' : 'sv',
-    theme: colorMode.value === 'dark' ? 'dark' : 'classic',
+    theme: isDark ? 'dark' : 'classic',
     height: narrowScreen ? 560 : 720,
     cache: { enable: false },
     counter: { enable: true, type: 'text' },
-    preview: { markdown: { toc: true }, hljs: { enable: true } },
+    preview: {
+      markdown: { toc: true },
+      hljs: { enable: true, style: isDark ? 'github-dark' : 'github' },
+      theme: { current: isDark ? 'dark' : 'light' },
+    },
     upload: {
       url: '/api/admin/uploads',
       fieldName: 'file',
@@ -123,7 +128,13 @@ watch(() => props.modelValue, (value) => {
 })
 
 watch(() => colorMode.value, (value) => {
-  editor?.setTheme(value === 'dark' ? 'dark' : 'classic')
+  const dark = value === 'dark'
+  editor?.setTheme(
+    dark ? 'dark' : 'classic',
+    dark ? 'dark' : 'light',
+    dark ? 'github-dark' : 'github',
+    '/vendor/vditor/dist/css/content-theme',
+  )
 })
 
 onBeforeUnmount(() => {
