@@ -603,7 +603,14 @@ html:has(.article-page.is-fullscreen) .site-header {
   max-height: calc(100vh - var(--side-top) - 140px);
   overflow-y: auto;
   overscroll-behavior: contain;
-  scrollbar-gutter: stable;
+  /* The column still scrolls when the viewport is too short, but the scrollbar itself is
+     hidden so the sidebar edge stays flush with the page content. */
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.article-side::-webkit-scrollbar {
+  display: none;
 }
 
 .side-card {
